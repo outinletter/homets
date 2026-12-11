@@ -53,8 +53,13 @@ final class WorkoutStore {
     private(set) var cloudTooLarge = false
 
     func startCloudSync() {
-        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.syncCloud() }
+        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] note in
+            let accountChanged = note.userInfo?[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int == NSUbiquitousKeyValueStoreAccountChange
+            MainActor.assumeIsolated {
+                // Apple 계정이 바뀌면 다른 계정에 기록이 올라가지 않도록 동기화를 끈다(다시 켜야 재개).
+                if accountChanged { UserDefaults.standard.set(false, forKey: "homets.icloud") }
+                self?.syncCloud()
+            }
         }
         syncCloud()
     }

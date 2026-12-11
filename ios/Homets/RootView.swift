@@ -90,9 +90,21 @@ struct RootView: View {
         .preferredColorScheme(dark ? .dark : .light)
         .environment(\.hometsLanguage, language)
         .environment(\.locale, Locale(identifier: language == "en" ? "en_US" : "ko_KR"))
+        .onAppear { openRoute() }
+        .onChange(of: AppRouter.shared.route) { _, _ in openRoute() }
         .sheet(isPresented: $settings) {
-            NavigationStack { SettingsView(store: store, purchases: purchases, resetToken: UUID()) { _ in } }
+            NavigationStack { SettingsView(store: store, purchases: purchases, close: { settings = false }) }
                 .presentationDetents([.large]).presentationCornerRadius(22)
+        }
+    }
+    private func openRoute() {
+        guard let route = AppRouter.shared.route else { return }
+        AppRouter.shared.route = nil
+        switch route {
+        case .workout: settings = false; tab = 0
+        case .history: settings = false; tab = 1
+        case .stats: settings = false; tab = 2
+        case .settings: settings = true
         }
     }
 }
@@ -412,6 +424,12 @@ private struct ExerciseCard: View {
         }.background(HometsStyle.surface, in: RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(HometsStyle.border)).shadow(color: .black.opacity(0.08), radius: 10, y: 4)
             .animation(.snappy, value: sets.count)
             .textSelection(.disabled)
+            .onAppear { fillWeight() }
+            .onChange(of: store.latestWeight(for: exercise)) { _, _ in fillWeight() }
+    }
+    private func fillWeight() {
+        guard supportsWeight, editingIndex == nil, let latest = store.latestWeight(for: exercise) else { return }
+        weight = String(format: "%g", latest.weight)
     }
     private func startTimedSet() {
         timedTask?.cancel()

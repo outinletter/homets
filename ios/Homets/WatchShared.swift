@@ -4,6 +4,7 @@ import Foundation
 struct WatchHint: Codable, Equatable {
     var weight: Double?
     var target: Int
+    var weightAt: Date?
 }
 
 struct WatchPayload: Codable, Equatable {
@@ -37,6 +38,12 @@ extension Exercise {
     ]
 }
 
+/// 입력한 무게와 입력 시각(나중에 입력한 쪽이 우선).
+struct WatchWeight: Codable, Equatable {
+    var weight: Double
+    var at: Date
+}
+
 struct WatchPlanned: Codable, Equatable {
     var count: Int
     var at: Date
@@ -59,6 +66,7 @@ struct WatchState: Codable, Equatable {
     var sets: [WatchSetMessage] = []
     var deletes: [WatchDeleteMessage] = []
     var planned: [WatchPlannedMessage] = []
+    var weights: [String: WatchWeight]?
 }
 
 struct WatchSetMessage: Codable, Equatable {

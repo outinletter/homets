@@ -53,6 +53,7 @@ final class WatchSync: NSObject, WCSessionDelegate {
             for item in state.sets { self.store?.ingestWatch(item) }
             for item in state.deletes { self.store?.ingestWatchDelete(item) }
             for item in state.planned { self.store?.ingestWatchPlanned(item) }
+            self.store?.ingestWatchWeights(state.weights ?? [:])
         }
     }
 

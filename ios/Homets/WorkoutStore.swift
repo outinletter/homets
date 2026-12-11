@@ -28,6 +28,84 @@ final class WorkoutStore {
     private var systemAlarmID: UUID?
     private var restSoundPlayer: AVAudioPlayer?
     var watchAcked: [UUID] { ackedWatchIDs }
+    private(set) var inputWeights: [String: WatchWeight] = UserDefaults.standard.data(forKey: "homets.inputWeights").flatMap { try? JSONDecoder().decode([String: WatchWeight].self, from: $0) } ?? [:]
+    /// 마지막으로 입력한 무게: 기록한 세트와 워치에서 고른 값 중 더 최근 것.
+    func latestWeight(for exercise: Exercise) -> WatchWeight? {
+        let logged = data.days.values.flatMap { $0.sets[exercise.id] ?? [] }.filter { $0.weight != nil }.max { $0.date < $1.date }
+            .map { WatchWeight(weight: $0.weight!, at: $0.date) }
+        guard let entered = inputWeights[exercise.id], entered.at > (logged?.at ?? .distantPast) else { return logged }
+        return entered
+    }
+    func ingestWatchWeights(_ weights: [String: WatchWeight]) {
+        let newer = weights.filter { $0.value.at > (inputWeights[$0.key]?.at ?? .distantPast) }
+        guard !newer.isEmpty else { return }
+        inputWeights.merge(newer) { _, new in new }
+        if let encoded = try? JSONEncoder().encode(inputWeights) { UserDefaults.standard.set(encoded, forKey: "homets.inputWeights") }
+        WatchSync.shared.push()
+    }
+
+    // MARK: iCloud 동기화 (키-값 저장소)
+    private struct CloudSnapshot: Codable { var data: StoredData; var deleted: Set<UUID>; var settingsAt: Date }
+    private static let cloudKey = "homets.cloud.v1"
+    private var deletedIDs = Set(UserDefaults.standard.stringArray(forKey: "homets.deleted")?.compactMap(UUID.init) ?? [])
+    private var settingsAt = UserDefaults.standard.object(forKey: "homets.settingsAt") as? Date ?? .distantPast
+    var cloudEnabled: Bool { UserDefaults.standard.bool(forKey: "homets.icloud") }
+    private(set) var cloudTooLarge = false
+
+    func startCloudSync() {
+        NotificationCenter.default.addObserver(forName: NSUbiquitousKeyValueStore.didChangeExternallyNotification, object: NSUbiquitousKeyValueStore.default, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncCloud() }
+        }
+        syncCloud()
+    }
+    /// 클라우드 기록을 합친 뒤 합친 결과를 다시 올린다.
+    func syncCloud() {
+        guard cloudEnabled else { return }
+        let cloud = NSUbiquitousKeyValueStore.default
+        cloud.synchronize()
+        let remote = cloud.data(forKey: Self.cloudKey)
+            .flatMap { try? ($0 as NSData).decompressed(using: .zlib) as Data }
+            .flatMap { try? JSONDecoder().decode(CloudSnapshot.self, from: $0) }
+        if let remote { merge(remote) }
+        let local = CloudSnapshot(data: data, deleted: deletedIDs, settingsAt: settingsAt)
+        if let remote, remote.deleted == local.deleted, remote.settingsAt == local.settingsAt, remote.data.settings == local.data.settings,
+           remote.data.days == local.data.days, remote.data.customExercises == local.data.customExercises { return }
+        guard let encoded = try? JSONEncoder().encode(local), let packed = try? (encoded as NSData).compressed(using: .zlib) as Data else { return }
+        cloudTooLarge = packed.count > 1_000_000
+        if !cloudTooLarge { cloud.set(packed, forKey: Self.cloudKey) }
+    }
+    private func merge(_ remote: CloudSnapshot) {
+        var merged = data
+        let isFresh = settingsAt == .distantPast && data.days.isEmpty && data.customExercises.isEmpty
+        deletedIDs.formUnion(remote.deleted)
+        for (key, day) in remote.data.days {
+            var target = merged.days[key] ?? WorkoutDay(id: key)
+            for (exercise, items) in day.sets {
+                var list = target.sets[exercise] ?? []
+                let known = Set(list.map(\.id))
+                list += items.filter { !known.contains($0.id) }
+                target.sets[exercise] = list.sorted { $0.date < $1.date }
+            }
+            merged.days[key] = target
+        }
+        for (key, var day) in merged.days {
+            for (exercise, items) in day.sets { day.sets[exercise] = items.filter { !deletedIDs.contains($0.id) } }
+            merged.days[key] = day
+        }
+        for item in remote.data.customExercises where !merged.customExercises.contains(where: { $0.id == item.id }) { merged.customExercises.append(item) }
+        if isFresh || remote.settingsAt > settingsAt {
+            merged.settings = remote.data.settings; settingsAt = remote.settingsAt
+            UIApplication.shared.isIdleTimerDisabled = merged.settings.keepAwake
+        }
+        saveCloudMarks()
+        guard merged.days != data.days || merged.settings != data.settings || merged.customExercises != data.customExercises else { return }
+        data = merged; persist(); WatchSync.shared.push()
+    }
+    private func markDeleted(_ items: [LoggedSet]) { deletedIDs.formUnion(items.map(\.id)); saveCloudMarks() }
+    private func saveCloudMarks() {
+        UserDefaults.standard.set(deletedIDs.map(\.uuidString), forKey: "homets.deleted")
+        UserDefaults.standard.set(settingsAt, forKey: "homets.settingsAt")
+    }
     func plannedSets(_ id: String) -> Int {
         if let item = plannedOverrides[id], item.at > defaultSetsAt, item.at >= Calendar.current.startOfDay(for: .now) { return item.count }
         return defaultSets
@@ -120,19 +198,21 @@ final class WorkoutStore {
     }
     func updateSet(at index: Int, value: Int, for exercise: Exercise, weight: Double? = nil, distance: Double? = nil, duration: Double? = nil) {
         var day = today; guard var items = day.sets[exercise.id], items.indices.contains(index) else { return }
+        markDeleted([items[index]])
         items[index] = LoggedSet(value: value, date: items[index].date, weight: weight, distanceKm: distance, durationSeconds: duration)
         day.sets[exercise.id] = items
         data.days[day.id] = day; save()
     }
     func removeSet(at index: Int, for exercise: Exercise) {
         var day = today; guard day.sets[exercise.id]?.indices.contains(index) == true else { return }
-        day.sets[exercise.id]?.remove(at: index); data.days[day.id] = day; stopRest(); save()
+        if let removed = day.sets[exercise.id]?.remove(at: index) { markDeleted([removed]) }; data.days[day.id] = day; stopRest(); save()
     }
     func resetToday(for exercise: Exercise) {
-        var day = today; day.sets[exercise.id] = []; data.days[day.id] = day; stopRest(); save()
+        var day = today; markDeleted(day.sets[exercise.id] ?? []); day.sets[exercise.id] = []; data.days[day.id] = day; stopRest(); save()
     }
     func cancelLastSet(for exercise: Exercise) {
-        var day = today; guard day.sets[exercise.id]?.popLast() != nil else { return }
+        var day = today; guard let removed = day.sets[exercise.id]?.popLast() else { return }
+        markDeleted([removed])
         data.days[day.id] = day; stopRest(); save()
     }
     func startRest(seconds: Int) {
@@ -169,9 +249,18 @@ final class WorkoutStore {
             center.add(request)
         }
     }
-    func apply(settings: AppSettings) { data.settings = settings; UIApplication.shared.isIdleTimerDisabled = settings.keepAwake; save() }
+    func apply(settings: AppSettings) { data.settings = settings; settingsAt = .now; saveCloudMarks(); UIApplication.shared.isIdleTimerDisabled = settings.keepAwake; save() }
     func replace(with restored: StoredData) {
-        stopRest(); data = restored
+        stopRest()
+        // 복원 결과가 iCloud 병합으로 되돌아가지 않게: 빠지는 세트는 삭제 처리하고, 삭제했던 세트를 되살릴 때는 새 ID를 준다.
+        var restored = restored
+        for (key, var day) in restored.days {
+            for (exercise, items) in day.sets { day.sets[exercise] = items.map { var set = $0; if deletedIDs.contains(set.id) { set.id = UUID() }; return set } }
+            restored.days[key] = day
+        }
+        let kept = Set(restored.days.values.flatMap { $0.sets.values.flatMap { $0 } }.map(\.id))
+        markDeleted(data.days.values.flatMap { $0.sets.values.flatMap { $0 } }.filter { !kept.contains($0.id) })
+        data = restored; settingsAt = .now; saveCloudMarks()
         UIApplication.shared.isIdleTimerDisabled = restored.settings.keepAwake
         save()
     }
@@ -179,9 +268,13 @@ final class WorkoutStore {
         let item = Exercise(id: "custom_\(UUID().uuidString.lowercased())", name: name, group: "사용자 운동", tracking: tracking, defaultTarget: tracking == .seconds ? 30 : 12)
         data.customExercises.append(item); save()
     }
-    private func save() {
+    private func persist() {
         if let encoded = try? JSONEncoder().encode(data) { UserDefaults.standard.set(encoded, forKey: Self.storageKey) }
+    }
+    private func save() {
+        persist()
         WatchSync.shared.push()
+        syncCloud()
     }
     func watchPayload() -> WatchPayload {
         var list = activeExercises.filter { $0.tracking != .cardio }
@@ -193,7 +286,10 @@ final class WorkoutStore {
         default: break
         }
         var hints: [String: WatchHint] = [:]
-        for exercise in list { hints[exercise.id] = WatchHint(weight: suggestedWeight(for: exercise), target: suggestedTarget(for: exercise)) }
+        for exercise in list {
+            let latest = latestWeight(for: exercise)
+            hints[exercise.id] = WatchHint(weight: latest?.weight, target: suggestedTarget(for: exercise), weightAt: latest?.at)
+        }
         return WatchPayload(english: hometsIsEnglish, exercises: list, restSeconds: data.settings.defaultRestSeconds,
                             defaultSets: defaultSets, dayKey: dateKey(), today: today.sets, hints: hints, sortMode: sortMode,
                             overrides: plannedOverrides, defaultSetsAt: defaultSetsAt, acked: ackedWatchIDs)
@@ -210,6 +306,7 @@ final class WorkoutStore {
     }
     func ingestWatchDelete(_ message: WatchDeleteMessage) {
         ack(message.setID)
+        deletedIDs.insert(message.setID); saveCloudMarks()
         guard var day = data.days[message.dayKey], var items = day.sets[message.exerciseID], let index = items.firstIndex(where: { $0.id == message.setID }) else { save(); return }
         items.remove(at: index); day.sets[message.exerciseID] = items; data.days[message.dayKey] = day
         save()

@@ -4,8 +4,9 @@ import UIKit
 struct SettingsView: View {
     let store: WorkoutStore
     let purchases: PurchaseService
-    let resetToken: UUID
-    let onDirtyChange: (Bool) -> Void
+    let close: () -> Void
+    @AppStorage("homets.settings.sort") private var listSort = "default"
+    @AppStorage("homets.icloud") private var icloud = false
     @State private var draft: AppSettings
     @State private var search = ""
     @AppStorage("homets.haptics") private var haptics = true
@@ -19,19 +20,23 @@ struct SettingsView: View {
     @State private var backupMessage: String?
     @State private var pendingRestore: StoredData?
     @State private var confirmRestore = false
-    @Environment(\.dismiss) private var dismiss
 
-    init(store: WorkoutStore, purchases: PurchaseService, resetToken: UUID, onDirtyChange: @escaping (Bool) -> Void) {
-        self.store = store; self.purchases = purchases; self.resetToken = resetToken; self.onDirtyChange = onDirtyChange
+    init(store: WorkoutStore, purchases: PurchaseService, close: @escaping () -> Void) {
+        self.store = store; self.purchases = purchases; self.close = close
         _draft = State(initialValue: store.data.settings)
     }
 
     private let categories = ["전체", "운동기구", "맨몸 운동", "프리웨이트", "유산소"]
     private var changed: Bool { draft != store.data.settings }
     private var filtered: [Exercise] {
-        store.exercises.filter { exercise in
+        let list = store.exercises.filter { exercise in
             (category == "전체" || exercise.group.contains(category)) &&
             (search.isEmpty || exercise.name.localizedCaseInsensitiveContains(search) || exercise.group.localizedCaseInsensitiveContains(search))
+        }
+        switch listSort {
+        case "name": return list.sorted { $0.localizedName.localizedStandardCompare($1.localizedName) == .orderedAscending }
+        case "group": return list.sorted { ($0.localizedGroup, $0.localizedName) < ($1.localizedGroup, $1.localizedName) }
+        default: return list
         }
     }
 
@@ -58,7 +63,7 @@ struct SettingsView: View {
         .foregroundStyle(HometsStyle.ink)
         .interactiveDismissDisabled(changed)
         .confirmationDialog(tr("저장하지 않은 변경사항을 취소할까요?"), isPresented: $showDiscard) {
-            Button(tr("변경사항 취소"), role: .destructive) { draft = store.data.settings; dismiss() }
+            Button(tr("변경사항 취소"), role: .destructive) { draft = store.data.settings; close() }
             Button(tr("계속 편집"), role: .cancel) {}
         }
         .confirmationDialog(language == "en" ? "Replace all current records with this backup?" : "현재 모든 기록을 이 백업으로 교체할까요?", isPresented: $confirmRestore) {
@@ -88,8 +93,8 @@ struct SettingsView: View {
                 pendingRestore = try JSONDecoder().decode(StoredData.self, from: raw); confirmRestore = true
             } catch { backupMessage = error.localizedDescription }
         }
-        .onChange(of: changed) { _, value in onDirtyChange(value) }
-        .onChange(of: resetToken) { _, _ in draft = store.data.settings }
+        .onChange(of: icloud) { _, enabled in if enabled { store.syncCloud() } }
+        .onChange(of: store.data.settings) { old, new in if draft == old { draft = new } }
     }
 
     private var header: some View {
@@ -112,6 +117,9 @@ struct SettingsView: View {
                     .padding(.horizontal, 13).frame(height: 38)
                     .background(HometsStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.strongBorder))
             }
+            Toggle(tr("iCloud 동기화"), isOn: $icloud).tint(HometsStyle.blue)
+            Text(tr(store.cloudTooLarge ? "기록이 iCloud 저장 한도(1MB)를 넘어 올리지 못했습니다. JSON 백업을 사용하세요." : FileManager.default.ubiquityIdentityToken == nil && icloud ? "iPhone 설정에서 iCloud에 로그인하면 동기화됩니다." : "같은 Apple 계정의 기기끼리 운동 기록과 루틴을 동기화합니다."))
+                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.text2).fixedSize(horizontal: false, vertical: true)
             Toggle(tr("화면 자동 꺼짐 방지"), isOn: $draft.keepAwake).tint(HometsStyle.blue)
             Toggle(tr("휴식 종료 소리 알림"), isOn: $draft.timerSound).tint(HometsStyle.blue)
             Stepper(language == "en" ? "Default rest  \(draft.defaultRestSeconds)s" : "기본 휴식 시간  \(draft.defaultRestSeconds)초", value: $draft.defaultRestSeconds, in: 10...3600, step: 10)
@@ -137,6 +145,11 @@ struct SettingsView: View {
                     }
                 }
             }
+            Picker(tr("정렬"), selection: $listSort) {
+                Text(tr("기본 순서")).tag("default")
+                Text(tr("이름순")).tag("name")
+                Text(tr("분류순")).tag("group")
+            }.pickerStyle(.segmented)
         }.padding(.horizontal, 20).padding(.vertical, 14)
     }
 
@@ -206,9 +219,9 @@ struct SettingsView: View {
             Link(tr("개인정보 처리방침"), destination: URL(string: "https://outinletter.github.io/privacy-policy/homets.html")!)
                 .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.blue)
             HStack(spacing: 8) {
-                Button(tr("취소")) { changed ? (showDiscard = true) : dismiss() }
+                Button(tr("취소")) { changed ? (showDiscard = true) : close() }
                     .foregroundStyle(HometsStyle.ink).frame(maxWidth: .infinity, minHeight: 50).background(HometsStyle.input, in: RoundedRectangle(cornerRadius: 12))
-                Button(tr("루틴 적용")) { store.apply(settings: draft); onDirtyChange(false); dismiss() }
+                Button(tr("루틴 적용")) { store.apply(settings: draft); UINotificationFeedbackGenerator().notificationOccurred(.success); close() }
                     .foregroundStyle(.white).frame(maxWidth: .infinity, minHeight: 50).background(HometsStyle.blue, in: RoundedRectangle(cornerRadius: 12))
             }.font(HometsStyle.font(16, .semibold))
         }.padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 8).background(HometsStyle.surfaceRaised).overlay(alignment: .top) { Rectangle().fill(HometsStyle.border).frame(height: 1) }

@@ -8,7 +8,7 @@ final class PurchaseService {
     private(set) var isPremium = false
     private(set) var isBusy = false
     var errorMessage: String?
-    var priceText: String { product?.displayPrice ?? "₩29,000" }
+    var priceText: String { product?.displayPrice ?? "$0.99" }
 
     func refresh() async {
         do { product = try await Product.products(for: [Self.productID]).first; isPremium = await hasEntitlement() }

@@ -118,6 +118,7 @@ struct ExerciseView: View {
             store.changePlannedSets(next - planned, for: exercise)
         case .weight:
             weight = min(500, max(0, value.rounded()))
+            store.enterWeight(weight, for: exercise)
         case .reps:
             reps = min(maxReps, max(1, Int(value.rounded()) * repStep))
         }
@@ -196,6 +197,11 @@ struct ExerciseView: View {
         .focused($crownFocused)
         .digitalCrownRotation($crown, from: 0, through: 600, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
         .onChange(of: crown) { _, value in apply(value) }
+        .onChange(of: store.defaultWeight(for: exercise)) { _, value in
+            guard usesWeight, let value, value != weight else { return }
+            weight = value
+            if field == .weight { crown = value }
+        }
         .onChange(of: field) { _, _ in crown = ticks(for: field); crownFocused = true }
         .onChange(of: store.restRemaining) { _, _ in crownFocused = true }
         .onChange(of: store.timedRemaining) { _, _ in crownFocused = true }

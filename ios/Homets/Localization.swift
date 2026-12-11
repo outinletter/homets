@@ -25,6 +25,14 @@ func hometsDate(_ date: Date, dateStyle: DateFormatter.Style = .medium) -> Strin
 
 enum HometsEnglish {
     static let text: [String: String] = [
+        "iCloud 동기화": "iCloud sync",
+        "같은 Apple 계정의 기기끼리 운동 기록과 루틴을 동기화합니다.": "Syncs workout records and routines between devices on the same Apple Account.",
+        "iPhone 설정에서 iCloud에 로그인하면 동기화됩니다.": "Sign in to iCloud in iPhone Settings to sync.",
+        "기록이 iCloud 저장 한도(1MB)를 넘어 올리지 못했습니다. JSON 백업을 사용하세요.": "Records exceed the 1 MB iCloud limit and were not uploaded. Use JSON backup.",
+        "기본 순서": "Default",
+        "오늘의 운동 열기": "Today's workout",
+        "기록 보기": "View history",
+        "통계 보기": "View stats",
         "Premium · 개인 기록 및 4주 추세": "Premium · Personal bests & 4-week trends",
         "운동별 개인 기록과 최근 4주 추세": "Personal bests and 4-week trends by exercise",
         "운동 세트를 저장하면 개인 기록과 추세가 표시됩니다.": "Log a set to see personal bests and trends.",

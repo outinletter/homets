@@ -14,6 +14,7 @@ final class WatchStore: NSObject, WCSessionDelegate {
     private var deleted: Set<UUID> = []
     private var deleteMessages: [WatchDeleteMessage] = []
     var restRemaining: Int?
+    private var enteredWeights: [String: WatchWeight] = UserDefaults.standard.data(forKey: "watch.weights").flatMap { try? JSONDecoder().decode([String: WatchWeight].self, from: $0) } ?? [:]
     private var restDeadline: Date?
     private var restTask: Task<Void, Never>?
     private static let payloadKey = "watch.payload"
@@ -128,7 +129,8 @@ final class WatchStore: NSObject, WCSessionDelegate {
         let state = WatchState(
             sets: pending,
             deletes: deleteMessages.filter { $0.dayKey == today },
-            planned: planned.filter { $0.value.at >= startOfToday }.map { WatchPlannedMessage(exerciseID: $0.key, dayKey: today, planned: $0.value) })
+            planned: planned.filter { $0.value.at >= startOfToday }.map { WatchPlannedMessage(exerciseID: $0.key, dayKey: today, planned: $0.value) },
+            weights: enteredWeights)
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? WCSession.default.updateApplicationContext([WatchKey.state: data])
         if WCSession.default.isReachable { WCSession.default.sendMessage([WatchKey.state: data], replyHandler: nil, errorHandler: nil) }
@@ -147,7 +149,16 @@ final class WatchStore: NSObject, WCSessionDelegate {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated, let data = try? JSONEncoder().encode(message) else { return }
         WCSession.default.transferUserInfo([key: data])
     }
-    func defaultWeight(for exercise: Exercise) -> Double? { payload.hints[exercise.id]?.weight }
+    func defaultWeight(for exercise: Exercise) -> Double? {
+        let hint = payload.hints[exercise.id]
+        if let entered = enteredWeights[exercise.id], entered.at > (hint?.weightAt ?? .distantPast) { return entered.weight }
+        return hint?.weight
+    }
+    func enterWeight(_ weight: Double, for exercise: Exercise) {
+        enteredWeights[exercise.id] = WatchWeight(weight: weight, at: .now)
+        if let data = try? JSONEncoder().encode(enteredWeights) { UserDefaults.standard.set(data, forKey: "watch.weights") }
+        scheduleSync()
+    }
     func defaultReps(for exercise: Exercise) -> Int { payload.hints[exercise.id]?.target ?? exercise.defaultTarget }
     func supportsWeight(_ exercise: Exercise) -> Bool { exercise.tracking == .repetitions && exercise.id != "pushup" }
 

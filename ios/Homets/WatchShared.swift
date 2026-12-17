@@ -34,7 +34,7 @@ extension Exercise {
         "pushup": "Push-ups", "squat": "Squats", "lunge": "Lunges", "plank": "Plank", "bodyinversion": "Body Inversion", "burpee": "Burpees",
         "mountain": "Mountain Climbers", "dip": "Triceps Dips", "legraise": "Leg Raises", "crunch": "Crunches",
         "bridge": "Glute Bridge", "jumpjack": "Jumping Jacks", "inchworm": "Inchworms", "benchpress": "Bench Press",
-        "dumbbellrow": "Dumbbell Row", "deadlift": "Deadlift", "lateralraise": "Lateral Raises", "calfraise": "Calf Raises"
+        "dumbbellrow": "Dumbbell Row", "deadlift": "Deadlift", "lateralraise": "Lateral Raises", "calfraise": "Calf Raises", "barbellrow": "Barbell Row", "overheadpress": "Overhead Press", "inclinepress": "Incline Bench Press", "dbpress": "Dumbbell Press", "dbcurl": "Dumbbell Curl", "barbellcurl": "Barbell Curl", "hammercurl": "Hammer Curl", "tricepsext": "Triceps Extension", "frontsquat": "Front Squat", "rdl": "Romanian Deadlift", "hipthrust": "Hip Thrust", "goblet": "Goblet Squat", "shrug": "Shrugs", "facepull": "Face Pull", "seatedrow": "Seated Cable Row", "chestpress": "Chest Press Machine", "pecdeck": "Pec Deck Fly", "pushdown": "Cable Pushdown", "pullup": "Pull-ups", "chinup": "Chin-ups", "situp": "Sit-ups", "russian": "Russian Twist", "sideplank": "Side Plank"
     ]
 }
 

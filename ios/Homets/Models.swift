@@ -34,7 +34,30 @@ struct Exercise: Identifiable, Codable, Hashable {
         .init(id: "dumbbellrow", name: "덤벨 로우", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
         .init(id: "deadlift", name: "데드리프트", group: "프리웨이트", tracking: .repetitions, defaultTarget: 8),
         .init(id: "lateralraise", name: "레터럴 레이즈", group: "프리웨이트", tracking: .repetitions, defaultTarget: 15),
-        .init(id: "calfraise", name: "카프 레이즈", group: "맨몸 운동", tracking: .repetitions, defaultTarget: 15)
+        .init(id: "calfraise", name: "카프 레이즈", group: "맨몸 운동", tracking: .repetitions, defaultTarget: 15),
+        .init(id: "barbellrow", name: "바벨 로우", group: "프리웨이트", tracking: .repetitions, defaultTarget: 10),
+        .init(id: "overheadpress", name: "오버헤드 프레스", group: "프리웨이트", tracking: .repetitions, defaultTarget: 10),
+        .init(id: "inclinepress", name: "인클라인 벤치 프레스", group: "프리웨이트", tracking: .repetitions, defaultTarget: 10),
+        .init(id: "dbpress", name: "덤벨 프레스", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "dbcurl", name: "덤벨 컬", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "barbellcurl", name: "바벨 컬", group: "프리웨이트", tracking: .repetitions, defaultTarget: 10),
+        .init(id: "hammercurl", name: "해머 컬", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "tricepsext", name: "트라이셉스 익스텐션", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "frontsquat", name: "프론트 스쿼트", group: "프리웨이트", tracking: .repetitions, defaultTarget: 8),
+        .init(id: "rdl", name: "루마니안 데드리프트", group: "프리웨이트", tracking: .repetitions, defaultTarget: 10),
+        .init(id: "hipthrust", name: "힙 쓰러스트", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "goblet", name: "고블릿 스쿼트", group: "프리웨이트", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "shrug", name: "슈러그", group: "프리웨이트", tracking: .repetitions, defaultTarget: 15),
+        .init(id: "facepull", name: "페이스 풀", group: "운동기구", tracking: .repetitions, defaultTarget: 15),
+        .init(id: "seatedrow", name: "시티드 케이블 로우", group: "운동기구", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "chestpress", name: "체스트 프레스 머신", group: "운동기구", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "pecdeck", name: "펙 덱 플라이", group: "운동기구", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "pushdown", name: "케이블 푸시다운", group: "운동기구", tracking: .repetitions, defaultTarget: 12),
+        .init(id: "pullup", name: "풀업", group: "맨몸 운동", tracking: .repetitions, defaultTarget: 6),
+        .init(id: "chinup", name: "친업", group: "맨몸 운동", tracking: .repetitions, defaultTarget: 6),
+        .init(id: "situp", name: "싯업", group: "맨몸 운동", tracking: .repetitions, defaultTarget: 15),
+        .init(id: "russian", name: "러시안 트위스트", group: "맨몸 운동", tracking: .repetitions, defaultTarget: 20),
+        .init(id: "sideplank", name: "사이드 플랭크", group: "맨몸 운동", tracking: .seconds, defaultTarget: 30)
     ]
 }
 

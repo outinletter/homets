@@ -139,6 +139,17 @@ struct SettingsView: View {
                 }
                 .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
             }
+            Text(language == "en" ? "\(draft.activeExerciseIDs.count) selected · \(store.exercises.count) available" : "\(draft.activeExerciseIDs.count)개 선택 · 전체 \(store.exercises.count)개").font(HometsStyle.font(13)).foregroundStyle(HometsStyle.text2)
+            Text(tr(purchases.isPremium ? "Premium · 운동 종류 제한 없음" : "무료는 10가지 운동까지 선택할 수 있습니다."))
+                .font(HometsStyle.font(13)).foregroundStyle(HometsStyle.text2)
+            if !purchases.isPremium {
+                Button(tr("Premium 구매")) { showPremium = true }
+                    .font(HometsStyle.font(14, .semibold)).foregroundStyle(HometsStyle.blue)
+                    .frame(maxWidth: .infinity, minHeight: 42)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
+            }
+            Link(tr("개인정보 처리방침"), destination: URL(string: "https://outinletter.github.io/privacy-policy/homets.html")!)
+                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.blue)
         }.font(HometsStyle.font(16)).padding(.horizontal, 20).padding(.vertical, 16)
     }
 
@@ -208,17 +219,6 @@ struct SettingsView: View {
 
     private var footer: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(language == "en" ? "\(draft.activeExerciseIDs.count) selected · \(store.exercises.count) available" : "\(draft.activeExerciseIDs.count)개 선택 · 전체 \(store.exercises.count)개").font(HometsStyle.font(13)).foregroundStyle(HometsStyle.text2)
-            Text(tr(purchases.isPremium ? "Premium · 운동 종류 제한 없음" : "무료는 10가지 운동까지 선택할 수 있습니다."))
-                .font(HometsStyle.font(13)).foregroundStyle(HometsStyle.text2)
-            if !purchases.isPremium {
-                Button(tr("Premium 구매")) { showPremium = true }
-                    .font(HometsStyle.font(14, .semibold)).foregroundStyle(HometsStyle.blue)
-                    .frame(maxWidth: .infinity, minHeight: 42)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
-            }
-            Link(tr("개인정보 처리방침"), destination: URL(string: "https://outinletter.github.io/privacy-policy/homets.html")!)
-                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.blue)
             HStack(spacing: 8) {
                 Button(tr("취소")) { changed ? (showDiscard = true) : close() }
                     .foregroundStyle(HometsStyle.ink).frame(maxWidth: .infinity, minHeight: 50).background(HometsStyle.input, in: RoundedRectangle(cornerRadius: 12))

@@ -75,7 +75,7 @@ enum HometsEnglish {
         "일간": "Day", "주간": "Week", "월간": "Month", "통계 기간": "Statistics period",
         "운동 일수": "Days trained", "운동 종류": "Exercises", "선택한 기간의 운동 기록": "Workout records for this period",
         "일별 반복 횟수": "Daily reps", "운동별 통계": "Exercise breakdown", "세트": "Sets", "합계": "Total", "최고": "Best",
-        "백업 및 복원": "Backup & restore", "일반": "General", "동기화 및 백업": "Sync & backup", "알림": "Notifications", "정보": "About", "운동 선택": "Exercises", "JSON 백업 내보내기": "Export JSON backup", "JSON 백업 가져오기": "Import JSON backup",
+        "백업 및 복원": "Backup & restore", "운동 직접 추가 / Add exercise": "Add exercise", "일반": "General", "동기화 및 백업": "Sync & backup", "알림": "Notifications", "정보": "About", "운동 선택": "Exercises", "JSON 백업 내보내기": "Export JSON backup", "JSON 백업 가져오기": "Import JSON backup",
         "개인정보 처리방침": "Privacy Policy", "기록 초기화": "Reset records", "수정 취소": "Cancel edit",
         "사용자 운동": "Custom exercise", "분": "min", "초": "s", "회": " reps"
         ,"구독 정보를 불러오지 못했습니다.": "Could not load subscription information.", "구독 상품을 불러오지 못했습니다.": "Could not load the subscription product.",

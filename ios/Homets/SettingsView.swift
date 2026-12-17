@@ -125,6 +125,20 @@ struct SettingsView: View {
             Stepper(language == "en" ? "Default rest  \(draft.defaultRestSeconds)s" : "기본 휴식 시간  \(draft.defaultRestSeconds)초", value: $draft.defaultRestSeconds, in: 10...3600, step: 10)
             Text(tr("목표 횟수는 최근 3세트의 평균입니다."))
                 .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.text2).fixedSize(horizontal: false, vertical: true)
+            Text(tr("백업 및 복원")).font(HometsStyle.font(14, .semibold)).foregroundStyle(HometsStyle.text2).padding(.top, 4)
+            HStack(spacing: 8) {
+                Button(tr("JSON 백업 내보내기")) { exportingBackup = true }
+                Button(tr("JSON 백업 가져오기")) { importingBackup = true }
+            }
+            .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
+            if let safety = UserDefaults.standard.data(forKey: "homets.preImportBackup") {
+                Button(language == "en" ? "Restore pre-import backup" : "가져오기 전 백업 복원") {
+                    if let restored = try? JSONDecoder().decode(StoredData.self, from: safety) { pendingRestore = restored; confirmRestore = true }
+                }
+                .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
+            }
         }.font(HometsStyle.font(16)).padding(.horizontal, 20).padding(.vertical, 16)
     }
 
@@ -202,19 +216,6 @@ struct SettingsView: View {
                     .font(HometsStyle.font(14, .semibold)).foregroundStyle(HometsStyle.blue)
                     .frame(maxWidth: .infinity, minHeight: 42)
                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
-            }
-            HStack(spacing: 8) {
-                Button(tr("JSON 백업 내보내기")) { exportingBackup = true }
-                Button(tr("JSON 백업 가져오기")) { importingBackup = true }
-            }
-            .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
-            .frame(maxWidth: .infinity, minHeight: 42)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
-            if let safety = UserDefaults.standard.data(forKey: "homets.preImportBackup") {
-                Button(language == "en" ? "Restore pre-import backup" : "가져오기 전 백업 복원") {
-                    if let restored = try? JSONDecoder().decode(StoredData.self, from: safety) { pendingRestore = restored; confirmRestore = true }
-                }
-                .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
             }
             Link(tr("개인정보 처리방침"), destination: URL(string: "https://outinletter.github.io/privacy-policy/homets.html")!)
                 .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.blue)

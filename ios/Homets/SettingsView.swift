@@ -46,20 +46,14 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     header
-                    Divider().overlay(HometsStyle.border)
                     preferences
-                    Divider().overlay(HometsStyle.border)
                     libraryTools
-                    Divider().overlay(HometsStyle.border)
-                    notificationSection
-                    Divider().overlay(HometsStyle.border)
-                    addExerciseSection
                     exerciseList
                 }
             }
             footer
         }
-        .background(HometsStyle.surface)
+        .background(HometsStyle.background)
         .foregroundStyle(HometsStyle.ink)
         .interactiveDismissDisabled(changed)
         .confirmationDialog(tr("저장하지 않은 변경사항을 취소할까요?"), isPresented: $showDiscard) {
@@ -98,63 +92,95 @@ struct SettingsView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(tr("환경설정 · 운동 루틴")).font(HometsStyle.font(24, .semibold))
-            Text(tr("기록할 운동을 모두 확인하고 선택하세요.")).font(HometsStyle.font(16)).foregroundStyle(HometsStyle.text2)
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 22)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(tr("환경설정 · 운동 루틴")).font(.title2.weight(.semibold))
+            Text(tr("기록할 운동을 모두 확인하고 선택하세요.")).font(.subheadline).foregroundStyle(HometsStyle.text2)
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.bottom, 10)
+    }
+
+    /// HIG 그룹형 목록: 작은 제목 + 둥근 카드 + 아래 보조 설명.
+    private func group<C: View>(_ title: String, footer: String? = nil, @ViewBuilder content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(tr(title)).font(.footnote).textCase(.uppercase).foregroundStyle(HometsStyle.text2).padding(.leading, 16)
+            VStack(spacing: 0) { content() }
+                .padding(.horizontal, 16)
+                .background(HometsStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(HometsStyle.border))
+            if let footer { Text(footer).font(.footnote).foregroundStyle(HometsStyle.text2).padding(.horizontal, 16).fixedSize(horizontal: false, vertical: true) }
+        }.padding(.horizontal, 20).padding(.vertical, 10)
+    }
+
+    private func row<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        content().frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+    }
+
+    private func actionRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack { Label(title, systemImage: icon); Spacer(); Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(HometsStyle.text3) }
+                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+        }.foregroundStyle(HometsStyle.blue)
+    }
+
+    private var iCloudFooter: String {
+        tr(store.cloudTooLarge ? "기록이 iCloud 저장 한도(1MB)를 넘어 올리지 못했습니다. JSON 백업을 사용하세요." : FileManager.default.ubiquityIdentityToken == nil && icloud ? "iPhone 설정에서 iCloud에 로그인하면 동기화됩니다." : "같은 Apple 계정의 기기끼리 운동 기록과 루틴을 동기화합니다.")
     }
 
     private var preferences: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack {
-                Text(tr("Language / 언어")).font(HometsStyle.font(16))
-                Spacer()
-                Menu(language == "en" ? "English" : "한국어") {
-                    Button("English") { language = "en" }
-                    Button("한국어") { language = "ko" }
+        VStack(spacing: 0) {
+            group("일반", footer: tr("목표 횟수는 최근 3세트의 평균입니다.")) {
+                row { HStack {
+                    Text(tr("Language / 언어"))
+                    Spacer()
+                    Picker("", selection: $language) { Text("English").tag("en"); Text("한국어").tag("ko") }.labelsHidden().tint(HometsStyle.blue)
+                } }
+                Divider()
+                row { Toggle(tr("화면 자동 꺼짐 방지"), isOn: $draft.keepAwake).tint(HometsStyle.blue) }
+                Divider()
+                row { Toggle(tr("휴식 종료 소리 알림"), isOn: $draft.timerSound).tint(HometsStyle.blue) }
+                Divider()
+                row { Stepper(language == "en" ? "Default rest  \(draft.defaultRestSeconds)s" : "기본 휴식 시간  \(draft.defaultRestSeconds)초", value: $draft.defaultRestSeconds, in: 10...3600, step: 10) }
+            }
+            group("동기화 및 백업", footer: iCloudFooter) {
+                row { Toggle(tr("iCloud 동기화"), isOn: $icloud).tint(HometsStyle.blue) }
+                Divider()
+                actionRow(tr("JSON 백업 내보내기"), icon: "square.and.arrow.up") { exportingBackup = true }
+                Divider()
+                actionRow(tr("JSON 백업 가져오기"), icon: "square.and.arrow.down") { importingBackup = true }
+                if let safety = UserDefaults.standard.data(forKey: "homets.preImportBackup") {
+                    Divider()
+                    actionRow(language == "en" ? "Restore pre-import backup" : "가져오기 전 백업 복원", icon: "arrow.uturn.backward") {
+                        if let restored = try? JSONDecoder().decode(StoredData.self, from: safety) { pendingRestore = restored; confirmRestore = true }
+                    }
                 }
-                    .font(HometsStyle.font(16)).foregroundStyle(HometsStyle.ink)
-                    .padding(.horizontal, 13).frame(height: 38)
-                    .background(HometsStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.strongBorder))
             }
-            Toggle(tr("iCloud 동기화"), isOn: $icloud).tint(HometsStyle.blue)
-            Text(tr(store.cloudTooLarge ? "기록이 iCloud 저장 한도(1MB)를 넘어 올리지 못했습니다. JSON 백업을 사용하세요." : FileManager.default.ubiquityIdentityToken == nil && icloud ? "iPhone 설정에서 iCloud에 로그인하면 동기화됩니다." : "같은 Apple 계정의 기기끼리 운동 기록과 루틴을 동기화합니다."))
-                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.text2).fixedSize(horizontal: false, vertical: true)
-            Toggle(tr("화면 자동 꺼짐 방지"), isOn: $draft.keepAwake).tint(HometsStyle.blue)
-            Toggle(tr("휴식 종료 소리 알림"), isOn: $draft.timerSound).tint(HometsStyle.blue)
-            Stepper(language == "en" ? "Default rest  \(draft.defaultRestSeconds)s" : "기본 휴식 시간  \(draft.defaultRestSeconds)초", value: $draft.defaultRestSeconds, in: 10...3600, step: 10)
-            Text(tr("목표 횟수는 최근 3세트의 평균입니다."))
-                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.text2).fixedSize(horizontal: false, vertical: true)
-            Text(tr("백업 및 복원")).font(HometsStyle.font(14, .semibold)).foregroundStyle(HometsStyle.text2).padding(.top, 4)
-            HStack(spacing: 8) {
-                Button(tr("JSON 백업 내보내기")) { exportingBackup = true }
-                Button(tr("JSON 백업 가져오기")) { importingBackup = true }
-            }
-            .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
-            if let safety = UserDefaults.standard.data(forKey: "homets.preImportBackup") {
-                Button(language == "en" ? "Restore pre-import backup" : "가져오기 전 백업 복원") {
-                    if let restored = try? JSONDecoder().decode(StoredData.self, from: safety) { pendingRestore = restored; confirmRestore = true }
+            group("알림", footer: tr("화면이 꺼져 있어도 휴식 알림을 받으려면 iPhone 설정에서 HOMETS 알림과 사운드를 허용하세요.")) {
+                row { Toggle(tr("횟수 버튼 진동 / Rep haptics"), isOn: $haptics).tint(HometsStyle.blue) }
+                Divider()
+                actionRow(tr("알림 설정 / Notification settings"), icon: "bell.badge") {
+                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
                 }
-                .font(HometsStyle.font(13, .semibold)).foregroundStyle(HometsStyle.blue)
             }
-            Text(language == "en" ? "\(draft.activeExerciseIDs.count) selected · \(store.exercises.count) available" : "\(draft.activeExerciseIDs.count)개 선택 · 전체 \(store.exercises.count)개").font(HometsStyle.font(13)).foregroundStyle(HometsStyle.text2)
-            Text(tr(purchases.isPremium ? "Premium · 운동 종류 제한 없음" : "무료는 10가지 운동까지 선택할 수 있습니다."))
-                .font(HometsStyle.font(13)).foregroundStyle(HometsStyle.text2)
-            if !purchases.isPremium {
-                Button(tr("Premium 구매")) { showPremium = true }
-                    .font(HometsStyle.font(14, .semibold)).foregroundStyle(HometsStyle.blue)
-                    .frame(maxWidth: .infinity, minHeight: 42)
-                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(HometsStyle.border))
+            group("정보") {
+                row { Link(destination: URL(string: "https://outinletter.github.io/privacy-policy/homets.html")!) {
+                    HStack { Label(tr("개인정보 처리방침"), systemImage: "hand.raised"); Spacer(); Image(systemName: "arrow.up.right").font(.footnote.weight(.semibold)).foregroundStyle(HometsStyle.text3) }
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
+                }.foregroundStyle(HometsStyle.blue) }
             }
-            Link(tr("개인정보 처리방침"), destination: URL(string: "https://outinletter.github.io/privacy-policy/homets.html")!)
-                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.blue)
-        }.font(HometsStyle.font(16)).padding(.horizontal, 20).padding(.vertical, 16)
+        }.padding(.vertical, 4)
     }
 
     private var libraryTools: some View {
         VStack(alignment: .leading, spacing: 10) {
+            Text(tr("운동 선택")).font(.footnote).textCase(.uppercase).foregroundStyle(HometsStyle.text2).padding(.leading, 16)
+            Text(language == "en" ? "\(draft.activeExerciseIDs.count) selected · \(store.exercises.count) available" : "\(draft.activeExerciseIDs.count)개 선택 · 전체 \(store.exercises.count)개").font(.subheadline.weight(.semibold)).padding(.leading, 16)
+            Text(tr(purchases.isPremium ? "Premium · 운동 종류 제한 없음" : "무료는 10가지 운동까지 선택할 수 있습니다.")).font(.footnote).foregroundStyle(HometsStyle.text2).padding(.leading, 16)
+            if !purchases.isPremium {
+                Button(tr("Premium 구매")) { showPremium = true }
+                    .font(.body.weight(.semibold)).foregroundStyle(HometsStyle.blue)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(HometsStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(HometsStyle.border))
+            }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(HometsStyle.text3)
                 TextField(tr("운동 또는 근육 검색"), text: $search).font(HometsStyle.font(16))
@@ -164,7 +190,7 @@ struct SettingsView: View {
                     ForEach(categories, id: \.self) { item in
                         Button(tr(item)) { category = item }.font(HometsStyle.font(14, item == category ? .semibold : .regular))
                             .foregroundStyle(item == category ? HometsStyle.blue : HometsStyle.text2)
-                            .padding(.horizontal, 11).frame(height: 35)
+                            .padding(.horizontal, 12).frame(minHeight: 44)
                             .background(item == category ? HometsStyle.selected : HometsStyle.surface, in: RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(item == category ? HometsStyle.blue.opacity(0.55) : HometsStyle.border))
                     }
@@ -175,46 +201,31 @@ struct SettingsView: View {
                 Text(tr("이름순")).tag("name")
                 Text(tr("분류순")).tag("group")
             }.pickerStyle(.segmented)
-        }.padding(.horizontal, 20).padding(.vertical, 14)
-    }
-
-    private var notificationSection: some View {
-        VStack(alignment: .leading, spacing: 17) {
-            Toggle(tr("횟수 버튼 진동 / Rep haptics"), isOn: $haptics).tint(HometsStyle.blue)
-            Text(tr("화면이 꺼져 있어도 휴식 알림을 받으려면 iPhone 설정에서 HOMETS 알림과 사운드를 허용하세요."))
-                .font(HometsStyle.font(14)).foregroundStyle(HometsStyle.text2).fixedSize(horizontal: false, vertical: true)
-            Button(tr("알림 설정 / Notification settings")) {
-                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
-            }.font(HometsStyle.font(16, .semibold)).foregroundStyle(HometsStyle.blue).frame(maxWidth: .infinity, minHeight: 46)
-                .overlay(RoundedRectangle(cornerRadius: 11).stroke(HometsStyle.border))
-        }.font(HometsStyle.font(16)).padding(.horizontal, 20).padding(.vertical, 16)
-    }
-
-    private var addExerciseSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(tr("운동 직접 추가 / Add exercise")).font(HometsStyle.font(16, .semibold))
             Button { showAddExercise = true } label: {
-                HStack { Text(tr("운동 이름 / 운동 name")).foregroundStyle(HometsStyle.text3); Spacer(); Image(systemName: "plus") }
-                    .font(HometsStyle.font(16)).padding(.horizontal, 12).frame(height: 46)
-                    .background(HometsStyle.background, in: RoundedRectangle(cornerRadius: 11)).overlay(RoundedRectangle(cornerRadius: 11).stroke(HometsStyle.border))
-            }.buttonStyle(.plain)
-        }.padding(.horizontal, 20).padding(.vertical, 16)
+                HStack { Label(tr("운동 직접 추가 / Add exercise"), systemImage: "plus.circle.fill"); Spacer() }
+                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).padding(.horizontal, 16).contentShape(Rectangle())
+            }.foregroundStyle(HometsStyle.blue)
+                .background(HometsStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(HometsStyle.border))
+        }.padding(.horizontal, 20).padding(.vertical, 10)
     }
 
     private var exerciseList: some View {
         LazyVStack(spacing: 0) {
             ForEach(filtered) { exercise in
-                HStack(spacing: 18) {
-                    Toggle(exercise.localizedName, isOn: selectionBinding(exercise.id)).labelsHidden().tint(HometsStyle.blue)
-                        .scaleEffect(0.72).frame(width: 38, height: 28)
+                HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(exercise.localizedName).font(HometsStyle.font(16, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                        Text(language == "en" ? "\(exercise.localizedGroup) · \(exercise.defaultTarget)\(exercise.tracking == .seconds ? "s" : " reps") per set" : "\(exercise.localizedGroup) · \(exercise.defaultTarget)\(exercise.tracking == .seconds ? "초" : "회") / 세트").font(HometsStyle.font(14)).foregroundStyle(HometsStyle.text2).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(exercise.localizedName).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(language == "en" ? "\(exercise.localizedGroup) · \(exercise.defaultTarget)\(exercise.tracking == .seconds ? "s" : " reps") per set" : "\(exercise.localizedGroup) · \(exercise.defaultTarget)\(exercise.tracking == .seconds ? "초" : "회") / 세트").font(.footnote).foregroundStyle(HometsStyle.text2).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     Spacer()
-                }.padding(.vertical, 12).overlay(alignment: .bottom) { Rectangle().fill(HometsStyle.border).frame(height: 1) }
+                    Toggle(exercise.localizedName, isOn: selectionBinding(exercise.id)).labelsHidden().tint(HometsStyle.blue)
+                }.frame(minHeight: 56).overlay(alignment: .bottom) { Divider() }
             }
-        }.padding(.horizontal, 20)
+        }.padding(.horizontal, 16)
+            .background(HometsStyle.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(HometsStyle.border))
+            .padding(.horizontal, 20).padding(.bottom, 16)
     }
 
     private var footer: some View {

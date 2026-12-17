@@ -57,7 +57,7 @@ enum HometsEnglish {
         "운동기구": "Machines", "맨몸 운동": "Bodyweight", "프리웨이트": "Free weights", "유산소": "Cardio",
         "횟수 버튼 진동 / Rep haptics": "Rep button haptics",
         "화면이 꺼져 있어도 휴식 알림을 받으려면 iPhone 설정에서 HOMETS 알림과 사운드를 허용하세요.": "Allow HOMETS notifications and sounds in iPhone Settings to receive rest alerts while the screen is off.",
-        "알림 설정 / Notification settings": "Notification settings", "운동 직접 추가 / Add exercise": "Add exercise",
+        "알림 설정 / Notification settings": "Notification settings",
         "운동 이름 / 운동 name": "Exercise name", "취소": "Cancel", "루틴 적용": "Apply routine",
         "Premium · 운동 종류 제한 없음": "Premium · Unlimited exercises", "무료는 10가지 운동까지 선택할 수 있습니다.": "Free users can select up to 10 exercises.",
         "저장하지 않은 변경사항을 취소할까요?": "Discard unsaved changes?", "변경사항 취소": "Discard changes", "계속 편집": "Keep editing", "확인": "OK",
@@ -75,7 +75,7 @@ enum HometsEnglish {
         "일간": "Day", "주간": "Week", "월간": "Month", "통계 기간": "Statistics period",
         "운동 일수": "Days trained", "운동 종류": "Exercises", "선택한 기간의 운동 기록": "Workout records for this period",
         "일별 반복 횟수": "Daily reps", "운동별 통계": "Exercise breakdown", "세트": "Sets", "합계": "Total", "최고": "Best",
-        "백업 및 복원": "Backup & restore", "JSON 백업 내보내기": "Export JSON backup", "JSON 백업 가져오기": "Import JSON backup",
+        "백업 및 복원": "Backup & restore", "일반": "General", "동기화 및 백업": "Sync & backup", "알림": "Notifications", "정보": "About", "운동 선택": "Exercises", "JSON 백업 내보내기": "Export JSON backup", "JSON 백업 가져오기": "Import JSON backup",
         "개인정보 처리방침": "Privacy Policy", "기록 초기화": "Reset records", "수정 취소": "Cancel edit",
         "사용자 운동": "Custom exercise", "분": "min", "초": "s", "회": " reps"
         ,"구독 정보를 불러오지 못했습니다.": "Could not load subscription information.", "구독 상품을 불러오지 못했습니다.": "Could not load the subscription product.",
